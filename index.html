@@ -138,6 +138,11 @@ function toggleMute() {
   const txt = muted ? "Zene: KI" : "Zene: BE";
   document.getElementById("menu-mute-btn").textContent = txt;
   document.getElementById("game-mute-btn").textContent = txt;
+  document.addEventListener("pointerdown", () => {
+    if (!muted && bgMusic.paused) {
+      bgMusic.play().catch(() => {});
+    }
+  }, { once: true });
 }
 
 function showScreen(id) {
@@ -233,7 +238,7 @@ function clickCard(idx, el) {
       }
       opened = []; lock = false;
       updateHeader();
-    }, 900);
+    }, 1500);
   }
 }
 
