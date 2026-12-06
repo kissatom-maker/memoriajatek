@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Memóriajáték by KissATom - HTML version v.1.0</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: #202b3a; color: #fff; font-family: system-ui, -apple-system, sans-serif;
+    min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .screen { display: none; width: 100%; height: 100dvh; flex-direction: column; align-items: center; justify-content: center; padding: 12px; }
+  .screen.active { display: flex; }
+
+  /* Főmenü */
+  #menu-screen { background: url('assets/menu.jpg') center/cover no-repeat; }
+  .panel {
+    background: rgba(20, 28, 40, 0.82); border: 2px solid rgba(190, 225, 250, 0.6);
+    border-radius: 18px; padding: 22px 28px; text-align: center; margin-bottom: 24px; max-width: 92%;
+  }
+  .panel h1 { color: #ffeb8c; font-size: clamp(24px, 5vw, 42px); text-shadow: 2px 2px 4px #000; margin-bottom: 8px; }
+  .panel p { color: #e6f0ff; font-size: clamp(14px, 3vw, 20px); }
+
+  .btn {
+    background: #4178af; color: #fff; border: 3px solid #bee1fa; border-radius: 14px;
+    font-size: clamp(18px, 4vw, 26px); font-weight: bold; padding: 14px 24px; width: min(320px, 85vw);
+    margin: 8px 0; cursor: pointer; transition: 0.15s;
+  }
+  .btn:hover, .btn:active { background: #5fa5e1; transform: scale(1.02); }
+
+  /* Névbekérés */
+  .input-group { margin: 10px 0; width: min(320px, 85vw); text-align: left; }
+  .input-group label { display: block; margin-bottom: 6px; color: #d2e1f0; font-size: 18px; }
+  .input-group input {
+    width: 100%; padding: 12px; font-size: 22px; border-radius: 10px; border: 3px solid #8cafd2;
+    background: #2d3e55; color: #fff; outline: none;
+  }
+  .input-group input:focus { border-color: #ffdc64; }
+
+  /* Játéktér */
+  #game-screen { justify-content: space-between; padding: 8px; }
+  .top-bar { width: 100%; max-width: 1200px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+  .controls { display: flex; gap: 6px; }
+  .small-btn {
+    background: #35587c; border: 2px solid #9ec8ea; color: #fff; border-radius: 8px;
+    padding: 6px 10px; font-size: 14px; font-weight: bold; cursor: pointer;
+  }
+  .score-box { font-size: clamp(15px, 3vw, 24px); font-weight: bold; color: #a0afc3; padding: 4px 10px; border-radius: 8px; }
+  .score-box.turn { color: #ffe16e; background: rgba(255, 225, 110, 0.12); border: 1px solid #ffe16e; }
+
+  /* Kártyarács (mobilon és gépen is automatikusan igazodik) */
+  .board {
+    display: grid; gap: 8px; width: 100%; max-width: 1200px; flex: 1; max-height: 82dvh;
+    grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(4, 1fr);
+  }
+  @media (max-width: 768px) and (orientation: portrait) {
+    /* Álló telefonon 4 oszlop × 8 sor, hogy nagyok maradjanak a kártyák! */
+    .board { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(8, 1fr); gap: 6px; }
+  }
+
+  .card {
+    background: #f5f5f0; border-radius: 8px; padding: 3px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  }
+  .card img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; pointer-events: none; }
+  #win-banner { font-size: clamp(16px, 3.5vw, 28px); color: #ffe178; font-weight: bold; text-align: center; min-height: 32px; }
+</style>
+</head>
+<body>
+
+<!-- FŐMENÜ -->
+<div id="menu-screen" class="screen active">
+  <div class="panel">
+    <h1>Memóriajáték by KissATom</h1>
+    <p>Válassz játékmódot!</p>
+  </div>
+  <button class="btn" onclick="start1P()">1 Játékos</button>
+  <button class="btn" onclick="showNames()">2 Játékos</button>
+  <button class="btn" id="menu-mute-btn" onclick="toggleMute()">Zene: BE</button>
+</div>
+
+<!-- NÉVBEKÉRÉS -->
+<div id="name-screen" class="screen">
+  <h2 style="margin-bottom: 16px; text-align: center;">Add meg a játékosok nevét (max. 8 karakter)</h2>
+  <div class="input-group">
+    <label>1. Játékos neve:</label>
+    <input type="text" id="p1-input" maxlength="8" placeholder="Játékos1">
+  </div>
+  <div class="input-group">
+    <label>2. Játékos neve:</label>
+    <input type="text" id="p2-input" maxlength="8" placeholder="Játékos2">
+  </div>
+  <button class="btn" onclick="start2P()">Játék indítása</button>
+  <button class="btn" style="background:#4a5568;" onclick="showScreen('menu-screen')">Vissza</button>
+</div>
+
+<!-- JÁTÉKTÉR -->
+<div id="game-screen" class="screen">
+  <div class="top-bar">
+    <div id="p1-score" class="score-box">Párpróbák: 0</div>
+    <div class="controls">
+      <button class="small-btn" onclick="restartGame()">Újra</button>
+      <button class="small-btn" id="game-mute-btn" onclick="toggleMute()">Zene: BE</button>
+      <button class="small-btn" onclick="showScreen('menu-screen')">Menü</button>
+    </div>
+    <div id="p2-score" class="score-box" style="display:none;"></div>
+  </div>
+  <div id="board" class="board"></div>
+  <div id="win-banner"></div>
+</div>
+
+<script>
+// IDE ÍRD BE A 16 KÉPED PONTOS FÁJLNEVÉT az images mappából!
+const KEPEK = [
+  "kep1.jpg", "kep2.jpg", "kep3.jpg", "kep4.jpg",
+  "kep5.jpg", "kep6.jpg", "kep7.jpg", "kep8.jpg",
+  "kep9.jpg", "kep10.jpg", "kep11.jpg", "kep12.jpg",
+  "kep13.jpg", "kep14.jpg", "kep15.jpg", "fpeter.jpg"
+];
+
+const bgMusic = new Audio("sounds/zene.mp3");
+bgMusic.loop = true; bgMusic.volume = 0.4;
+const sFlip = new Audio("sounds/flip.mp3"); sFlip.volume = 0.6;
+const sMatch = new Audio("sounds/match.mp3"); sMatch.volume = 0.7;
+const sWin = new Audio("sounds/win.mp3"); sWin.volume = 0.8;
+
+let muted = false, mode = "1p", names = ["Játékos1", "Játékos2"];
+let scores = Array(0, 0), turn = 0, moves = 0, cards = [], opened = [], matched = new Set(), lock = false;
+
+function playSound(snd) {
+  if (!muted) { snd.currentTime = 0; snd.play().catch(() => {}); }
+}
+
+function toggleMute() {
+  muted = !muted;
+  if (muted) bgMusic.pause(); else bgMusic.play().catch(() => {});
+  const txt = muted ? "Zene: KI" : "Zene: BE";
+  document.getElementById("menu-mute-btn").textContent = txt;
+  document.getElementById("game-mute-btn").textContent = txt;
+}
+
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+function showNames() {
+  if (!muted && bgMusic.paused) bgMusic.play().catch(() => {});
+  showScreen("name-screen");
+}
+
+function start1P() {
+  mode = "1p";
+  if (!muted && bgMusic.paused) bgMusic.play().catch(() => {});
+  initGame();
+}
+
+function start2P() {
+  mode = "2p";
+  names[0] = document.getElementById("p1-input").value.trim() || "Játékos1";
+  names[1] = document.getElementById("p2-input").value.trim() || "Játékos2";
+  initGame();
+}
+
+function restartGame() { initGame(); }
+
+function initGame() {
+  scores = Array(0, 0); turn = 0; moves = 0; opened = []; matched.clear(); lock = false;
+  document.getElementById("win-banner").textContent = "";
+
+  cards = [];
+  KEPEK.forEach((file, idx) => {
+    const isFpeter = file.toLowerCase() === "fpeter.jpg";
+    cards.push({ pair: idx, src: "images/" + file, isFpeter });
+    cards.push({ pair: idx, src: "images/" + file, isFpeter });
+  });
+  cards.sort(() => Math.random() - 0.5);
+
+  const board = document.getElementById("board");
+  board.innerHTML = "";
+  cards.forEach((card, i) => {
+    const div = document.createElement("div");
+    div.className = "card";
+    div.innerHTML = `<img src="assets/hatlap.png" alt="kártya">`;
+    div.onclick = () => clickCard(i, div);
+    board.appendChild(div);
+  });
+
+  updateHeader();
+  showScreen("game-screen");
+}
+
+function updateHeader() {
+  const p1 = document.getElementById("p1-score");
+  const p2 = document.getElementById("p2-score");
+  if (mode === "1p") {
+    p1.className = "score-box";
+    p1.textContent = `Párpróbák: ${moves}`;
+    p2.style.display = "none";
+  } else {
+    p2.style.display = "block";
+    p1.className = "score-box" + (turn === 0 ? " turn" : "");
+    p2.className = "score-box" + (turn === 1 ? " turn" : "");
+    p1.textContent = `${turn === 0 ? "▶ " : ""}${names[0]}: ${scores[0]} pont`;
+    p2.textContent = `${turn === 1 ? "▶ " : ""}${names[1]}: ${scores[1]} pont`;
+  }
+}
+
+function clickCard(idx, el) {
+  if (lock || matched.has(idx) || opened.some(o => o.idx === idx)) return;
+  playSound(sFlip);
+  el.querySelector("img").src = cards[idx].src;
+  opened.push({ idx, el });
+
+  if (opened.length === 2) {
+    moves++; lock = true;
+    const [a, b] = opened;
+    setTimeout(() => {
+      if (cards[a.idx].pair === cards[b.idx].pair) {
+        matched.add(a.idx); matched.add(b.idx);
+        if (mode === "2p" && !cards[a.idx].isFpeter) scores[turn]++;
+        if (matched.size === cards.length) {
+          playSound(sWin);
+          showWin();
+        } else {
+          playSound(sMatch);
+        }
+      } else {
+        a.el.querySelector("img").src = "assets/hatlap.png";
+        b.el.querySelector("img").src = "assets/hatlap.png";
+        if (mode === "2p") turn = 1 - turn;
+      }
+      opened = []; lock = false;
+      updateHeader();
+    }, 900);
+  }
+}
+
+function showWin() {
+  let msg = "";
+  if (mode === "1p") {
+    msg = `Gratulálok! Megtaláltad az összes párt ${moves} próbából.`;
+  } else if (scores[0] > scores[1]) {
+    msg = `Gratulálok, ${names[0]} nyert! (${scores[0]} - ${scores[1]} pont)`;
+  } else if (scores[1] > scores[0]) {
+    msg = `Gratulálok, ${names[1]} nyert! (${scores[1]} - ${scores[0]} pont)`;
+  } else {
+    msg = `Döntetlen! (${scores[0]} - ${scores[1]} pont)`;
+  }
+  document.getElementById("win-banner").textContent = msg;
+}
+</script>
+</body>
+</html>
